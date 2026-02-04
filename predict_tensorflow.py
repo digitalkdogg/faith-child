@@ -33,53 +33,70 @@ def create_dataset(dataset, time_step=1):
         dataY.append(dataset[i + time_step, 0])
     return np.array(dataX), np.array(dataY)
 
-def predict_tensorflow(ticker, years=1):  # Just 1 year of data for speed
+def predict_tensorflow(ticker, historical_data_input, stock_metrics_input, news_articles_input):
     try:
-        # Fetch historical data with better error handling
-        end_date = datetime.now().strftime('%Y-%m-%d')
-        start_date = (datetime.now() - timedelta(days=int(365.25 * years))).strftime('%Y-%m-%d')
-        
-        stock = yf.Ticker(ticker)
-        stock_data = stock.history(start=start_date, end=end_date)
-        
-        if stock_data is None or stock_data.empty:
-            raise ValueError(f"No data found for ticker {ticker}. Please verify the ticker symbol is correct.")
+        # Reconstruct stock_data DataFrame from historical_data_input
+        # Assuming historical_data_input is an array of objects with 'close'
+        if not historical_data_input:
+            raise ValueError("No historical data provided.")
+            
+        # Convert to DataFrame to leverage pandas functionalities
+        stock_data = pd.DataFrame(historical_data_input)
+        stock_data['Close'] = stock_data['close'].astype(float) # Ensure Close is float
 
         if 'Close' not in stock_data.columns:
-            raise ValueError(f"No closing price data available for ticker {ticker}")
+            raise ValueError(f"No closing price data available from input.")
             
-        # Get PE and PB ratios
-        pe_ratio_raw = stock.info.get('trailingPE')
-        pb_ratio_raw = stock.info.get('priceToBook')
-
-        try:
-            pe_ratio = float(pe_ratio_raw)
-        except (ValueError, TypeError):
+        # Get PE and PB ratios from stock_metrics_input
+        pe_ratio = stock_metrics_input.get('peRatio') if stock_metrics_input else 0
+        if pe_ratio is None:
             pe_ratio = 0
-
-        try:
-            pb_ratio = float(pb_ratio_raw)
-        except (ValueError, TypeError):
+        pb_ratio = stock_metrics_input.get('pbRatio') if stock_metrics_input else 0
+        if pb_ratio is None:
             pb_ratio = 0
 
         # Calculate RSI
         stock_data['RSI'] = calculate_rsi(stock_data['Close'])
 
-        # Add PE and PB to the dataframe
-        stock_data['PE'] = pe_ratio
-        stock_data['PB'] = pb_ratio
+        # Add PE and PB as constant columns for now (since they are single values)
+        stock_data['PE'] = float(pe_ratio)
+        stock_data['PB'] = float(pb_ratio)
 
-        # Handle missing values
+        # Calculate news sentiment score
+        news_sentiment_score_val = 0
+        if news_articles_input:
+            relevant_articles_count = 0
+            for article in news_articles_input:
+                # Consider articles with sentiment_score of exactly +3 or -3
+                if article.get('sentiment_score') == 3:
+                    news_sentiment_score_val += 1
+                    relevant_articles_count += 1
+                elif article.get('sentiment_score') == -3:
+                    news_sentiment_score_val -= 1
+                    relevant_articles_count += 1
+            
+            # Normalize sentiment score, e.g., using tanh to bound between -1 and 1
+            # If there are relevant articles, use the average sentiment, else 0
+            if relevant_articles_count > 0:
+                news_sentiment_score_val = np.tanh(news_sentiment_score_val / relevant_articles_count)
+            else:
+                news_sentiment_score_val = 0
+        stock_data['NewsSentiment'] = news_sentiment_score_val # Add as a new feature
+
+        # Handle missing values after adding all features
         stock_data = stock_data.ffill()
         stock_data = stock_data.bfill()
 
+        # Define all features for the model
+        features_columns = ['Close', 'RSI', 'PE', 'PB', 'NewsSentiment']
+        features = stock_data[features_columns].values
+        
         # Ensure we have enough data for at least one time_step for training + 1 for prediction
         # And also enough for the RSI window (14 days) and trend (30 days)
         min_data_points = max(21, 30) # time_step + 1 = 21, trend = 30
         if len(stock_data) < min_data_points:
             raise ValueError(f"Insufficient data for ticker {ticker}. Need at least {min_data_points} data points, got {len(stock_data)}")
 
-        features = stock_data[['Close', 'RSI', 'PE', 'PB']].values
         
         # Split data into training and testing sets for evaluation
         # We will use the last 20% of the data for testing
@@ -236,7 +253,26 @@ def predict_tensorflow(ticker, years=1):  # Just 1 year of data for speed
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Stock Price Prediction using TensorFlow')
     parser.add_argument('ticker', type=str, help='Stock ticker symbol (e.g., AAPL)')
-    parser.add_argument('--years', type=int, default=5, help='Number of years of historical data to use')
+    parser.add_argument('--input_file', type=str, help='Path to JSON file with input data')
     args = parser.parse_args()
-    
-    predict_tensorflow(args.ticker, args.years)
+
+    if not args.input_file:
+        print(json.dumps({"error": "input_file argument is required"}))
+        sys.exit(1)
+
+    try:
+        with open(args.input_file, 'r') as f:
+            input_data = json.load(f)
+        
+        historical_data = input_data.get("historicalData", [])
+        stock_metrics = input_data.get("stockMetrics", {})
+        news_articles = input_data.get("newsArticles", [])
+
+        predict_tensorflow(args.ticker, historical_data, stock_metrics, news_articles)
+
+    except FileNotFoundError:
+        print(json.dumps({"error": f"Input file not found at {args.input_file}"}))
+        sys.exit(1)
+    except json.JSONDecodeError:
+        print(json.dumps({"error": f"Could not decode JSON from {args.input_file}"}))
+        sys.exit(1)

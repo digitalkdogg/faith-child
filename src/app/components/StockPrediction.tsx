@@ -140,7 +140,25 @@ export default function StockPrediction({
     setTfLoading(true);
     setTfError(null);
     try {
-      const response = await fetch(`/api/stock/${ticker}/predict/tensorflow`);
+      const response = await fetch(`/api/stock/${ticker}/predict/tensorflow`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          historicalData,
+          stockMetrics: {
+            peRatio,
+            pbRatio,
+            marketCap,
+            sma20,
+            sma50,
+            rsi,
+            momentum,
+          },
+          newsArticles,
+        }),
+      });
       
       if (!response.ok) {
         try {
