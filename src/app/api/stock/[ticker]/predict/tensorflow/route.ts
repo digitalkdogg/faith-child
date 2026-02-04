@@ -15,13 +15,7 @@ export async function GET(
     const pythonProcess = spawn('python3', [
       'predict_tensorflow.py',
       ticker,
-    ], {
-      env: {
-        ...process.env,
-        HTTP_PROXY: 'http://sysproxy.wal-mart.com:8080',
-        HTTPS_PROXY: 'http://sysproxy.wal-mart.com:8080'
-      }
-    })
+    ])
 
     pythonProcess.on('error', (err) => {
       console.error('Failed to start python script:', err);
@@ -56,7 +50,7 @@ export async function GET(
       } catch (e) {
         console.error('Failed to parse python script output:')
         console.error(output)
-        resolve(NextResponse.json({ message: 'Failed to parse python script output', error: output }, { status: 500 }))
+        resolve(NextResponse.json({ message: 'Failed to parse python script output', error: `Python stdout: ${output}\nError: ${e.message}` }, { status: 500 }))
       }
     })
   })

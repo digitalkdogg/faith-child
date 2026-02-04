@@ -1,0 +1,7 @@
+Yes, that's exactly right!
+
+A **lower "Error % of price" indicates that the model is more accurate** in its predictions, relative to the current stock price.
+
+It means the average dollar error (MAE) is a smaller fraction of the stock's current value. So, a model with a 5% error of price is performing much better, in a practical sense, than a model with a 50% error of price, even if their absolute dollar MAE values are numerically similar (e.g., $5 error on a $100 stock vs. $5 error on a $10 stock).
+
+It contextualizes the MAE by showing how significant the error is compared to the magnitude of the value being predicted.
