@@ -239,7 +239,7 @@ export default function StockPrediction({
                         <p className="text-2xl font-bold text-blue-600">${tfPrediction.lstm_model_prediction.toFixed(2)}</p>
                         {tfPrediction.current_price > 0 && tfPrediction.accuracy_metrics?.neural_network && (
                             <p className="text-xs text-gray-600 mt-2">
-                                Error % of price: {((tfPrediction.accuracy_metrics.neural_network.mae / tfPrediction.current_price) * 100).toFixed(2)}%
+                                Error Rate: {((tfPrediction.accuracy_metrics.neural_network.mae / tfPrediction.current_price) * 100).toFixed(2)}%
                             </p>
                         )}
                     </div>
@@ -248,7 +248,7 @@ export default function StockPrediction({
                         <p className="text-2xl font-bold text-purple-600">${tfPrediction.linear_regression_model_prediction.toFixed(2)}</p>
                         {tfPrediction.current_price > 0 && tfPrediction.accuracy_metrics?.linear_regression && (
                             <p className="text-xs text-gray-600 mt-2">
-                                Error % of price: {((tfPrediction.accuracy_metrics.linear_regression.mae / tfPrediction.current_price) * 100).toFixed(2)}%
+                                Error Rate: {((tfPrediction.accuracy_metrics.linear_regression.mae / tfPrediction.current_price) * 100).toFixed(2)}%
                             </p>
                         )}
                     </div>
@@ -259,7 +259,7 @@ export default function StockPrediction({
                         {tfPrediction.predicted_change >= 0 ? '+' : ''}${tfPrediction.predicted_change.toFixed(2)} 
                         {tfPrediction.current_price > 0 && tfPrediction.accuracy_metrics?.combined_model && (
                             <span className="text-sm text-gray-600 ml-2">
-                                (Error %: {((tfPrediction.accuracy_metrics.combined_model.mae / tfPrediction.current_price) * 100).toFixed(2)}%)
+                                (Error Rate: {((tfPrediction.accuracy_metrics.combined_model.mae / tfPrediction.current_price) * 100).toFixed(2)}%)
                             </span>
                         )}
                     </p>
